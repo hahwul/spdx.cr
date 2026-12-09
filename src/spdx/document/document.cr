@@ -108,10 +108,8 @@ module Spdx
     def validate : Array(String)
       errors = [] of String
 
-      # The JSON and tag-value parsers reject invalid UTF-8, but a document
-      # built in code (or via `from_json`) can still carry it.
-      # ponytail: serializes the whole document once per call; walk the
-      # string fields instead if validating huge SBOMs gets memory-bound.
+      # Programmatically built documents can contain invalid UTF-8. This check serializes
+      # the entire document to cover strings in nested fields.
       errors << "document contains invalid UTF-8 (SPDX documents must be UTF-8)" unless to_json.valid_encoding?
 
       # Document-level required fields
