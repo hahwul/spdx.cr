@@ -85,12 +85,10 @@ module Spdx
         private def parse_line(line : String)
           return if line.empty? || line.starts_with?('#')
 
-          # Check for tag: value format
           if m = line.match(/^([A-Za-z]+):\s*(.*)$/)
             tag = m[1]
             value = m[2].strip
 
-            # Check for multiline start
             if value.starts_with?("<text>")
               @in_multiline = true
               @multiline_tag = tag
@@ -559,8 +557,8 @@ module Spdx
 
           # `<code> [(excludes: <files>)]` (SPDX 2.3 §7.9); the official
           # example omits the `excludes:` keyword: `<code>(./package.spdx)`.
-          # ponytail: tag-value has no escaping, so a file name containing ','
-          # is split; it matches the generator's `join(", ")`.
+          # Tag-value has no escaping for commas in excluded filenames, so commas
+          # always separate entries.
           if vc = p["PackageVerificationCode"]?.as?(String)
             code, paren, rest = vc.partition('(')
             excluded = unless paren.empty?

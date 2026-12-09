@@ -1,8 +1,6 @@
 require "../src/spdx"
 
-# =============================================================================
 # Read an SPDX 2.3 document, inspect it, and convert between formats
-# =============================================================================
 # spdx.cr supports both the JSON format and the legacy Tag-Value format,
 # with a shared SpdxDocument model in the middle. Read with one, write
 # with the other — this is the typical "convert" use case.

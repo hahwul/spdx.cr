@@ -1,8 +1,6 @@
 require "../src/spdx"
 
-# =============================================================================
 # Basic usage: parse and validate SPDX license expressions
-# =============================================================================
 # `Spdx.parse` returns an AST (Expression::Node tree).
 # `Spdx.valid_expression?` is a non-raising boolean check.
 # `Spdx.validate_expression` returns a structured ValidationResult that knows
