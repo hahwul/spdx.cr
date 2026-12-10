@@ -5,7 +5,7 @@ module Spdx
       # (a directory, no permission) raises `DocumentError` instead of an
       # unhandled `IO::Error`.
       def self.load_document(file : String) : SpdxDocument
-        content = ::File.read(file)
+        content = ::File.read(file).lchop("\uFEFF")
         # JSON may begin with white space (RFC 8259 §2); a tag-value line
         # never starts with '{'.
         if file.ends_with?(".json") || content.each_char.find { |c| !c.ascii_whitespace? } == '{'
