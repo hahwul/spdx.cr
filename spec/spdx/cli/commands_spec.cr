@@ -39,3 +39,14 @@ describe "SPDX CLI input with a UTF-8 BOM" do
     end
   end
 end
+
+describe "SPDX library input with a UTF-8 BOM" do
+  it "parses UTF-8 BOMs through both format parsers" do
+    original = File.read("spec/fixtures/example.spdx.json")
+    document = Spdx::Format::Json::Parser.parse("\uFEFF" + original)
+    tag_value = Spdx::Format::TagValue::Generator.generate(document)
+    reparsed = Spdx::Format::TagValue::Parser.parse("\uFEFF" + tag_value)
+    reparsed.name.should eq(document.name)
+    reparsed.spdx_version.should eq(document.spdx_version)
+  end
+end

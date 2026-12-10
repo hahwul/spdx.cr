@@ -51,7 +51,7 @@ module Spdx
           # Regex matching raises ArgumentError on malformed UTF-8.
           raise FormatError.new("Invalid SPDX tag-value: input is not valid UTF-8") unless input.valid_encoding?
           # Keep terminators: `<text>` blocks preserve CRLF line breaks.
-          @lines = input.lines(chomp: false)
+          @lines = input.lchop("\uFEFF").lines(chomp: false)
           @doc_fields = {} of String => String
           @doc_multi_fields = {} of String => Array(String)
           @packages = [] of Hash(String, String | Array(String))
