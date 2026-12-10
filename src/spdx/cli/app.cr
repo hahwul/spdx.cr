@@ -122,6 +122,8 @@ module Spdx
           when "--format", "-f"
             i += 1
             format = args[i]? || ""
+          when .starts_with?("--format=")
+            format = args[i].lchop("--format=")
           else
             file = args[i] if file.empty?
           end
