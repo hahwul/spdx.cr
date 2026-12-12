@@ -60,7 +60,7 @@ module Spdx
 
     private def referenced(pointer : RangePointer) : RangePointer
       return pointer if pointer.reference
-      pointer.dup.tap { |copy| copy.reference = snippet_from_file }
+      pointer.dup.tap(&.reference=(snippet_from_file))
     end
   end
 
