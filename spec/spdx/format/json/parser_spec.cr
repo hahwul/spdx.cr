@@ -16,6 +16,33 @@ describe Spdx::Format::Json::Parser do
     doc.name.should eq("Example")
   end
 
+  it "emits required file references for byte and line ranges in legacy JSON" do
+    doc = Spdx::Format::Json::Parser.parse_file("spec/fixtures/example.spdx.json")
+    snippet = doc.snippets.not_nil!.first
+    ranges = JSON.parse(doc.to_json)["snippets"][0]["ranges"].as_a
+    ranges.size.should eq(2)
+    ranges.each do |range|
+      range["startPointer"]["reference"].as_s.should eq(snippet.snippet_from_file)
+      range["endPointer"]["reference"].as_s.should eq(snippet.snippet_from_file)
+    end
+    ranges[0]["startPointer"]["offset"].as_i.should eq(100)
+    ranges[1]["endPointer"]["lineNumber"].as_i.should eq(25)
+    snippet.ranges.first.start_pointer.reference.should be_nil
+  end
+
+  it "preserves explicit references and resolves shared pointers per snippet" do
+    start = Spdx::RangePointer.new(offset: 0)
+    finish = Spdx::RangePointer.new(reference: "SPDXRef-explicit", offset: 5)
+    ranges = [Spdx::SnippetRange.new(start, finish)]
+    {"SPDXRef-A", "SPDXRef-B"}.each do |file|
+      snippet = Spdx::Snippet.new("SPDXRef-S", file, ranges)
+      range = JSON.parse(snippet.to_json)["ranges"][0]
+      range["startPointer"]["reference"].as_s.should eq(file)
+      range["endPointer"]["reference"].as_s.should eq("SPDXRef-explicit")
+    end
+    start.reference.should be_nil
+  end
+
   it "parses packages" do
     doc = Spdx::Format::Json::Parser.parse_file("spec/fixtures/example.spdx.json")
     pkgs = doc.packages.not_nil!
