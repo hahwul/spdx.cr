@@ -71,6 +71,17 @@ crystal run examples/document_io.cr     # JSON ↔ Tag-Value document conversion
 - JSON and Tag-Value format support (parse / generate / convert)
 - CLI tool
 
+Snippet validation follows SPDX 2.3 sections 9.2–9.4. A snippet must point
+to a local file or a declared external document element. Exactly one byte
+range and at most one line range are allowed. Both use one-based inclusive
+endpoints. Validation does not fetch external files or check file sizes.
+
+### Schema checks
+
+CI validates the SPDX 2.3 fixture after a JSON round trip
+against a pinned upstream schema. To run the same check locally, install
+`check-jsonschema==0.39.0` with pipx and run `bash scripts/check-schema.sh`.
+
 ## Contributing
 
 1. Fork it (<https://github.com/hahwul/spdx.cr/fork>)

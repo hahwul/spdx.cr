@@ -262,12 +262,21 @@ module Spdx
 
     private def validate_snippets(errors : Array(String))
       if snippet_list = snippets
+        return if snippet_list.empty?
+        file_ids = Set(String).new
+        files.try &.each { |file| file_ids << file.spdx_id }
+        external = external_document_ref_ids
         snippet_list.each_with_index do |s, i|
           prefix = "snippets[#{i}]"
           errors << "#{prefix}.SPDXID is required" if s.spdx_id.empty?
           errors << "#{prefix}.SPDXID format invalid" if !s.spdx_id.empty? && !utf8_match?(s.spdx_id, SPDX_ID_PATTERN)
-          errors << "#{prefix}.snippetFromFile is required" if s.snippet_from_file.empty?
-          errors << "#{prefix}.ranges must not be empty" if s.ranges.empty?
+          source = s.snippet_from_file
+          if source.empty?
+            errors << "#{prefix}.snippetFromFile is required"
+          elsif !file_ids.includes?(source) && !external_element_reference?(source, external)
+            errors << "#{prefix}.snippetFromFile references undefined file '#{source}'"
+          end
+          validate_snippet_ranges(s, prefix, errors)
           validate_annotations("#{prefix}.annotations", s.annotations, errors)
 
           validate_license_expression("#{prefix}.licenseConcluded", s.license_concluded, errors)
@@ -277,6 +286,44 @@ module Spdx
             end
           end
         end
+      end
+    end
+
+    # SPDX 2.3 §§9.2–9.4. The document does not include the source bytes,
+    # so the upper bound against the actual file size cannot be checked here.
+    private def validate_snippet_ranges(snippet : Snippet, prefix : String, errors : Array(String))
+      if snippet.ranges.empty?
+        errors << "#{prefix}.ranges must not be empty"
+        return
+      end
+
+      bytes = lines = 0
+      snippet.ranges.each_with_index do |range, i|
+        path = "#{prefix}.ranges[#{i}]"
+        first, last = range.start_pointer, range.end_pointer
+        if first.reference && first.reference != snippet.snippet_from_file
+          errors << "#{path}.startPointer.reference must match snippetFromFile"
+        end
+        if last.reference && last.reference != snippet.snippet_from_file
+          errors << "#{path}.endPointer.reference must match snippetFromFile"
+        end
+        if first.offset && last.offset && !first.line_number && !last.line_number
+          bytes += 1
+          validate_interval(first.offset, last.offset, path, "offset", errors)
+        elsif first.line_number && last.line_number && !first.offset && !last.offset
+          lines += 1
+          validate_interval(first.line_number, last.line_number, path, "lineNumber", errors)
+        else
+          errors << "#{path} requires matching byte or line pointers"
+        end
+      end
+      errors << "#{prefix}.ranges must contain exactly one byte range" unless bytes == 1
+      errors << "#{prefix}.ranges must contain at most one line range" if lines > 1
+    end
+
+    private def validate_interval(first : Int32?, last : Int32?, path : String, field : String, errors : Array(String))
+      unless first && last && 1 <= first <= last
+        errors << "#{path} requires 1 <= startPointer.#{field} <= endPointer.#{field}"
       end
     end
 
@@ -451,6 +498,10 @@ module Spdx
     private def valid_element_reference?(ref : String, defined : Set(String), external : Set(String)) : Bool
       return true if ref == "NONE" || ref == "NOASSERTION"
       return true if defined.includes?(ref)
+      external_element_reference?(ref, external)
+    end
+
+    private def external_element_reference?(ref : String, external : Set(String)) : Bool
       doc_ref, separator, element = ref.partition(':')
       !separator.empty? && external.includes?(doc_ref) && utf8_match?(element, SPDX_ID_PATTERN)
     end
