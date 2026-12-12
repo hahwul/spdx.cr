@@ -451,11 +451,8 @@ module Spdx
     private def valid_element_reference?(ref : String, defined : Set(String), external : Set(String)) : Bool
       return true if ref == "NONE" || ref == "NOASSERTION"
       return true if defined.includes?(ref)
-      if ref.includes?(':')
-        doc_ref = ref.partition(':')[0]
-        return external.includes?(doc_ref)
-      end
-      false
+      doc_ref, separator, element = ref.partition(':')
+      !separator.empty? && external.includes?(doc_ref) && utf8_match?(element, SPDX_ID_PATTERN)
     end
 
     private def validate_spdx_id_uniqueness(errors : Array(String))

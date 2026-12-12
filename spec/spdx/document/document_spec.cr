@@ -209,6 +209,28 @@ describe Spdx::SpdxDocument do
     doc.validate.none?(&.includes?("undefined element")).should be_true
   end
 
+  it "requires a complete SPDX element ID after a declared DocumentRef" do
+    doc = Spdx::SpdxDocument.new(
+      spdx_version: "SPDX-2.3", data_license: "CC0-1.0", spdx_id: "SPDXRef-DOCUMENT",
+      name: "Test", document_namespace: "https://example.org/test",
+      creation_info: Spdx::CreationInfo.new(created: "2024-01-01T00:00:00Z", creators: ["Tool: test"])
+    )
+    doc.external_document_refs = [
+      Spdx::ExternalDocumentRef.new("DocumentRef-ext", "https://example.org/ext",
+        Spdx::Checksum.new(Spdx::ChecksumAlgorithm::SHA1, "0" * 40)),
+    ]
+    doc.document_describes = ["DocumentRef-ext:SPDXRef-valid.1"]
+    doc.valid?.should be_true
+    {"", "NONE", "LicenseRef-foo", "SPDXRef-", "SPDXRef-a:b", "SPDXRef-a\n"}.each do |suffix|
+      ref = "DocumentRef-ext:#{suffix}"
+      doc.document_describes = [ref]
+      doc.relationships = [Spdx::Relationship.new("SPDXRef-DOCUMENT", Spdx::RelationshipType::DESCRIBES, ref)]
+      errors = doc.validate
+      errors.any?(&.starts_with?("documentDescribes[0]")).should be_true
+      errors.any?(&.starts_with?("relationships[0].relatedSpdxElement")).should be_true
+    end
+  end
+
   it "flags duplicate SPDXIDs" do
     doc = Spdx::SpdxDocument.new(
       spdx_version: "SPDX-2.3",
