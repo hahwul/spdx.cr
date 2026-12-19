@@ -1,6 +1,16 @@
 require "../../spec_helper"
 
 describe Spdx::Expression::Tokenizer do
+  it "keeps character offsets across multi-byte words and repeated tokenization" do
+    tokenizer = Spdx::Expression::Tokenizer.new("é한+ OR MIT")
+    2.times do
+      tokens = tokenizer.tokenize
+      tokens.map(&.value).should eq(["é한", "+", "OR", "MIT", ""])
+      tokens.map(&.position).should eq([0, 2, 4, 7, 10])
+    end
+    Spdx::Expression::Tokenizer.new(String.new(Bytes[0xff])).tokenize.first.value.should eq("�")
+  end
+
   it "tokenizes a simple license" do
     tokens = Spdx::Expression::Tokenizer.new("MIT").tokenize
     tokens.size.should eq(2) # MIT + EOF

@@ -24,33 +24,33 @@ module Spdx
     end
 
     class Tokenizer
-      # Chars, not the String: `String#[]` by char index is O(n) on
-      # non-ASCII input, which made tokenizing quadratic.
-      @input : Array(Char)
+      # Slice by byte offset while tracking character positions for errors.
+      @reader : Char::Reader
       @pos : Int32 = 0
       @tokens : Array(Token)
 
       def initialize(input : String)
-        @input = input.chars
+        @reader = Char::Reader.new(input)
         @tokens = [] of Token
       end
 
       def tokenize : Array(Token)
         @tokens.clear
+        @reader.pos = 0
         @pos = 0
 
-        while @pos < @input.size
+        while @reader.has_next?
           skip_whitespace
-          break if @pos >= @input.size
+          break unless @reader.has_next?
 
-          char = @input[@pos]
+          char = @reader.current_char
           case char
           when '('
             @tokens << Token.new(TokenType::LParen, "(", @pos)
-            @pos += 1
+            advance
           when ')'
             @tokens << Token.new(TokenType::RParen, ")", @pos)
-            @pos += 1
+            advance
           when '+'
             # A '+' is only valid as a suffix immediately adjacent to a
             # license id (e.g. `MIT+`); that case is consumed inside
@@ -60,7 +60,7 @@ module Spdx
             raise ParseError.new("'+' must immediately follow a license identifier (no whitespace) at position #{@pos}")
           when ':'
             @tokens << Token.new(TokenType::Colon, ":", @pos)
-            @pos += 1
+            advance
           else
             read_word
           end
@@ -70,21 +70,31 @@ module Spdx
         @tokens
       end
 
+      private def advance
+        @reader.next_char
+        @pos += 1
+      end
+
       private def skip_whitespace
-        while @pos < @input.size && @input[@pos].ascii_whitespace?
-          @pos += 1
+        while @reader.has_next? && @reader.current_char.ascii_whitespace?
+          advance
         end
       end
 
       private def read_word
         start = @pos
-        while @pos < @input.size
-          c = @input[@pos]
+        byte_start = @reader.pos
+        invalid = false
+        while @reader.has_next?
+          invalid = true if @reader.error
+          c = @reader.current_char
           break if c.ascii_whitespace? || c == '(' || c == ')' || c == '+' || c == ':'
-          @pos += 1
+          advance
         end
 
-        word = @input[start...@pos].join
+        word = @reader.string.byte_slice(byte_start, @reader.pos - byte_start)
+        # Direct Tokenizer calls historically replace invalid bytes via each_char.
+        word = word.scrub if invalid
 
         case word.upcase
         when "AND"
@@ -106,12 +116,12 @@ module Spdx
           # to the identifier just read (the SPDX `license-id "+"` form).
           # Emit the Plus token here so non-adjacent '+' (handled in the
           # main loop) is rejected.
-          if @pos < @input.size && @input[@pos] == '+'
+          if @reader.has_next? && @reader.current_char == '+'
             @tokens << Token.new(TokenType::Plus, "+", @pos)
-            @pos += 1
+            advance
             # SPDX 2.3 D.1: AND/OR need white space or parentheses on both
             # sides and WITH needs white space, so `MIT+AND x` is invalid.
-            if @pos < @input.size && !(@input[@pos].ascii_whitespace? || @input[@pos] == ')')
+            if @reader.has_next? && !(@reader.current_char.ascii_whitespace? || @reader.current_char == ')')
               raise ParseError.new("'+' must be followed by white space, ')' or the end of the expression at position #{@pos}")
             end
           end
