@@ -108,6 +108,13 @@ describe Spdx::Expression::Parser do
     end
   end
 
+  it "stops at the depth limit before tokenizing a malformed suffix" do
+    prefix = "(" * (Spdx::Expression::Parser::MAX_DEPTH + 2)
+    expect_raises(Spdx::ParseError, /maximum depth/) do
+      Spdx::Expression::Parser.parse(prefix + "MIT AND MIT +")
+    end
+  end
+
   it "still parses expressions just under the depth cap" do
     nesting = Spdx::Expression::Parser::MAX_DEPTH - 1
     expr = ("(" * nesting) + "MIT" + (")" * nesting)
