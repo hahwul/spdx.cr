@@ -74,4 +74,11 @@ describe Spdx::Expression::Tokenizer do
     tokens = Spdx::Expression::Tokenizer.new("MIT and Apache-2.0").tokenize
     tokens[1].type.should eq(Spdx::Expression::TokenType::And)
   end
+
+  it "matches whole operators and preserves Unicode casing at byte boundaries" do
+    tokens = Spdx::Expression::Tokenizer.new("ORx AnD1 WiThZ wıth é aNd").tokenize
+    tokens.map(&.value).should eq(["ORx", "AnD1", "WiThZ", "WITH", "é", "AND", ""])
+    tokens.map(&.position).should eq([0, 4, 9, 15, 20, 22, 25])
+    tokens[3].type.with?.should be_true
+  end
 end
