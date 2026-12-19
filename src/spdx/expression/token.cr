@@ -88,6 +88,14 @@ module Spdx
         end
       end
 
+      private def keyword?(bytes : Bytes, keyword : String) : Bool
+        return false unless bytes.size == keyword.bytesize
+        bytes.each_with_index do |byte, i|
+          return false unless byte.chr.upcase(:ascii).ord == keyword.byte_at(i)
+        end
+        true
+      end
+
       private def read_word : Token
         start = @pos
         byte_start = @reader.pos
@@ -99,22 +107,21 @@ module Spdx
           advance
         end
 
-        word = @reader.string.byte_slice(byte_start, @reader.pos - byte_start)
-        # Direct Tokenizer calls historically replace invalid bytes via each_char.
-        word = word.scrub if invalid
-
-        # Avoid allocating an uppercase copy of every ASCII identifier.
-        # Keep the original Unicode casing rules for non-ASCII words.
-        keyword = word.bytesize == @pos - start ? word : word.upcase
-        case keyword.bytesize
-        when 2
-          return Token.new(TokenType::Or, "OR", start) if keyword.compare("OR", case_insensitive: true) == 0
-        when 3
-          return Token.new(TokenType::And, "AND", start) if keyword.compare("AND", case_insensitive: true) == 0
-        when 4
-          return Token.new(TokenType::With, "WITH", start) if keyword.compare("WITH", case_insensitive: true) == 0
+        # Match ASCII operators directly in the input before slicing identifiers.
+        bytes = @reader.string.to_slice[byte_start, @reader.pos - byte_start]
+        keyword = bytes
+        if invalid || bytes.size != @pos - start
+          # Preserve Unicode casing and replacement of malformed input for
+          # callers using the tokenizer directly.
+          word = @reader.string.byte_slice(byte_start, bytes.size)
+          word = word.scrub if invalid
+          keyword = word.upcase.to_slice
         end
+        return Token.new(TokenType::Or, "OR", start) if keyword?(keyword, "OR")
+        return Token.new(TokenType::And, "AND", start) if keyword?(keyword, "AND")
+        return Token.new(TokenType::With, "WITH", start) if keyword?(keyword, "WITH")
 
+        word ||= @reader.string.byte_slice(byte_start, bytes.size)
         type = if word.starts_with?("DocumentRef-")
                  TokenType::DocumentRef
                elsif word.starts_with?("LicenseRef-")
