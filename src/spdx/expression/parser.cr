@@ -11,8 +11,8 @@ module Spdx
       # overflows the stack (uncatchable) on a hostile 1 MB expression.
       MAX_OPERATORS = 10_000
 
-      @tokens : Array(Token)
-      @pos : Int32 = 0
+      @tokenizer : Tokenizer
+      @current : Token
       @depth : Int32 = 0
       @operators : Int32 = 0
       # Whether the primary expression just parsed was a parenthesized group,
@@ -26,7 +26,10 @@ module Spdx
       def initialize(input : String)
         # The validator's regexes raise ArgumentError on malformed UTF-8.
         raise ParseError.new("Expression is not valid UTF-8") unless input.valid_encoding?
-        @tokens = Tokenizer.new(input).tokenize
+        # Read incrementally so depth and operator limits also bound the
+        # number of tokens processed before rejecting a long expression.
+        @tokenizer = Tokenizer.new(input)
+        @current = @tokenizer.next_token
       end
 
       def parse : Node
@@ -182,11 +185,11 @@ module Spdx
       end
 
       private def current : Token
-        @tokens[@pos]
+        @current
       end
 
       private def advance
-        @pos += 1 if @pos < @tokens.size - 1
+        @current = @tokenizer.next_token unless @current.type.eof?
       end
     end
   end

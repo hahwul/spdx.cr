@@ -61,6 +61,15 @@ describe Spdx::Expression::Tokenizer do
     tokens[2].type.should eq(Spdx::Expression::TokenType::LicenseRef)
   end
 
+  it "keeps mixed-case operators canonical and returns independent token arrays" do
+    tokenizer = Spdx::Expression::Tokenizer.new("MIT+ aNd X oR Y WiTh Z")
+    first = tokenizer.tokenize
+    second = tokenizer.tokenize
+    first.clear
+    second.map(&.value).should eq(["MIT", "+", "AND", "X", "OR", "Y", "WITH", "Z", ""])
+    second.map(&.position).should eq([0, 3, 5, 9, 11, 14, 16, 21, 22])
+  end
+
   it "handles case-insensitive operators" do
     tokens = Spdx::Expression::Tokenizer.new("MIT and Apache-2.0").tokenize
     tokens[1].type.should eq(Spdx::Expression::TokenType::And)
