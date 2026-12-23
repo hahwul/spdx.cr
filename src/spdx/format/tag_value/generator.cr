@@ -22,7 +22,9 @@ module Spdx
           end
           files = @doc.files || [] of FileInfo
           @files_by_package = files.group_by { |f| owner[f.spdx_id]? }
-          defined = files.map(&.spdx_id).to_set
+          return if owner.empty?
+          defined = Set(String).new
+          files.each { |file| defined << file.spdx_id }
           @doc.packages.try &.each_with_index do |pkg, i|
             pkg.has_files.try &.uniq.each do |id|
               @implied_contains << {pkg.spdx_id, RelationshipType::CONTAINS, id} unless defined.includes?(id) && owner[id] == i
@@ -267,8 +269,7 @@ module Spdx
           # for `hasFiles` entries that file placement cannot express.
           implied = (@doc.document_describes || [] of String).map { |id| {@doc.spdx_id, RelationshipType::DESCRIBES, id} }
           implied.concat(@implied_contains)
-          stated = rels.map { |r| {r.spdx_element_id, r.relationship_type, r.related_spdx_element} }.to_set
-          implied.reject! { |rel| stated.includes?(rel) }
+          remove_stated_relationships(implied, rels)
           implied.each { |from, type, to| tag("Relationship", "#{from} #{type} #{to}") }
           rels.each do |rel|
             tag("Relationship", "#{rel.spdx_element_id} #{rel.relationship_type} #{rel.related_spdx_element}")
@@ -277,6 +278,25 @@ module Spdx
             end
           end
           @output << "\n" unless rels.empty? && implied.empty?
+        end
+
+        private def remove_stated_relationships(implied, rels)
+          return if implied.empty? || rels.empty?
+
+          # Index the smaller side. Most documents have just a few implied
+          # relationships, but a long hasFiles list can reverse that ratio.
+          if rels.size < implied.size
+            stated = Set({String, RelationshipType, String}).new
+            rels.each { |rel| stated << {rel.spdx_element_id, rel.relationship_type, rel.related_spdx_element} }
+            implied.reject! { |rel| stated.includes?(rel) }
+          else
+            missing = implied.to_set
+            rels.each do |rel|
+              missing.delete({rel.spdx_element_id, rel.relationship_type, rel.related_spdx_element})
+              break if missing.empty?
+            end
+            implied.select! { |rel| missing.includes?(rel) }
+          end
         end
 
         private def write_annotations
