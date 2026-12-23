@@ -43,20 +43,30 @@ module Spdx
       end
     end
 
+    # Returns the case-insensitive match, or nil for an unknown ID.
+    def find_license?(id : String) : License?
+      license_map[id.downcase]?
+    end
+
     def find_license(id : String) : License
-      license_map[id.downcase]? || raise UnknownLicenseError.new(id)
+      find_license?(id) || raise UnknownLicenseError.new(id)
     end
 
     def license?(id : String) : Bool
-      license_map.has_key?(id.downcase)
+      !find_license?(id).nil?
+    end
+
+    # Returns the case-insensitive match, or nil for an unknown ID.
+    def find_exception?(id : String) : LicenseException?
+      exception_map[id.downcase]?
     end
 
     def find_exception(id : String) : LicenseException
-      exception_map[id.downcase]? || raise UnknownExceptionError.new(id)
+      find_exception?(id) || raise UnknownExceptionError.new(id)
     end
 
     def exception?(id : String) : Bool
-      exception_map.has_key?(id.downcase)
+      !find_exception?(id).nil?
     end
 
     def search(query : String) : Array(License)
