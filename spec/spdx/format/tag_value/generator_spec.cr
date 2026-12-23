@@ -122,6 +122,27 @@ describe Spdx::Format::TagValue::Generator do
     end
   end
 
+  it "keeps unmatched implied relationships before the explicit relationships" do
+    doc = minimal_document
+    doc.document_describes = %w[SPDXRef-A SPDXRef-B SPDXRef-C]
+    doc.relationships = [
+      Spdx::Relationship.new("SPDXRef-A", Spdx::RelationshipType::DEPENDS_ON, "SPDXRef-B"),
+      Spdx::Relationship.new(doc.spdx_id, Spdx::RelationshipType::DESCRIBES, "SPDXRef-B"),
+    ]
+    output = Spdx::Format::TagValue::Generator.generate(doc)
+    output.lines.select(&.starts_with?("Relationship:")).should eq([
+      "Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-A",
+      "Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-C",
+      "Relationship: SPDXRef-A DEPENDS_ON SPDXRef-B",
+      "Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-B",
+    ])
+
+    doc.document_describes = %w[SPDXRef-B SPDXRef-C]
+    smaller = Spdx::Format::TagValue::Generator.generate(doc)
+    smaller.scan("DESCRIBES SPDXRef-B").size.should eq(1)
+    smaller.should contain("DESCRIBES SPDXRef-C")
+  end
+
   it "writes documentDescribes as DESCRIBES relationships (tag-value has no such tag)" do
     doc = minimal_document
     doc.packages = [package_with]
