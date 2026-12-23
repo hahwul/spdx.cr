@@ -42,8 +42,7 @@ module Spdx
         when ReservedNode
           # NONE / NOASSERTION are always valid standalone values.
         when LicenseNode
-          if LicenseList.license?(node.id)
-            lic = LicenseList.find_license(node.id)
+          if lic = LicenseList.find_license?(node.id)
             if lic.deprecated?
               warnings << "Deprecated license: #{node.id}"
             end
@@ -61,8 +60,7 @@ module Spdx
           end
         when WithExceptionNode
           validate_node(node.license, errors, warnings)
-          if LicenseList.exception?(node.exception)
-            exc = LicenseList.find_exception(node.exception)
+          if exc = LicenseList.find_exception?(node.exception)
             if exc.deprecated?
               warnings << "Deprecated exception: #{node.exception}"
             end

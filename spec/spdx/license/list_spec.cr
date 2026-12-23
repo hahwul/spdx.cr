@@ -1,6 +1,13 @@
 require "../../spec_helper"
 
 describe Spdx::LicenseList do
+  it "resolves mixed-case IDs and returns nil on misses without raising" do
+    Spdx::LicenseList.find_license?("mIt").try(&.id).should eq("MIT")
+    Spdx::LicenseList.find_exception?("classpath-exception-2.0").try(&.id).should eq("Classpath-exception-2.0")
+    Spdx::LicenseList.find_license?("unknown-license").should be_nil
+    Spdx::LicenseList.find_exception?("unknown-exception").should be_nil
+  end
+
   describe ".licenses" do
     it "returns a non-empty list" do
       Spdx::LicenseList.licenses.should_not be_empty
