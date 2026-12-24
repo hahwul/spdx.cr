@@ -1,3 +1,5 @@
+require "../input"
+
 module Spdx
   module Format
     module TagValue
@@ -39,12 +41,15 @@ module Spdx
         @current_annotation : Hash(String, String)? = nil
         @current_extracted : Hash(String, String | Array(String))? = nil
 
-        def self.parse(input : String) : SpdxDocument
+        # Set max_bytes to reject oversized input before decoding.
+        def self.parse(input : String, *, max_bytes : Int32? = nil) : SpdxDocument
+          Input.check!(input, max_bytes)
           new(input).parse
         end
 
-        def self.parse_file(path : String) : SpdxDocument
-          parse(::File.read(path))
+        # Reads at most one byte beyond max_bytes when a limit is supplied.
+        def self.parse_file(path : String, *, max_bytes : Int32? = nil) : SpdxDocument
+          parse(Input.read(path, max_bytes))
         end
 
         def initialize(input : String)

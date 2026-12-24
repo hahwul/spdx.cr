@@ -339,3 +339,16 @@ describe Spdx::Format::TagValue::Parser do
     end
   end
 end
+
+describe "TagValue document limits" do
+  it "applies the same raw byte limit to strings and files" do
+    parser = Spdx::Format::TagValue::Parser
+    path = "spec/fixtures/example.spdx"
+    input = File.read(path)
+    parser.parse(input, max_bytes: input.bytesize).name.should eq("Example")
+    parser.parse_file(path, max_bytes: input.bytesize).name.should eq("Example")
+    expect_raises(Spdx::FormatError, /exceeds/) { parser.parse(input, max_bytes: 0) }
+    expect_raises(Spdx::FormatError, /exceeds/) { parser.parse_file(path, max_bytes: input.bytesize - 1) }
+    expect_raises(ArgumentError) { parser.parse_file(path, max_bytes: -1) }
+  end
+end
