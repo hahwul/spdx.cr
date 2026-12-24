@@ -19,11 +19,15 @@ module Spdx
       # which the SPDX grammar forbids as the left operand of `WITH`.
       @last_primary_parenthesised : Bool = false
 
-      def self.parse(input : String) : Node
-        new(input).parse
+      def self.parse(input : String, *, max_bytes : Int32? = nil) : Node
+        new(input, max_bytes: max_bytes).parse
       end
 
-      def initialize(input : String)
+      def initialize(input : String, *, max_bytes : Int32? = nil)
+        if max_bytes
+          raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+          raise ParseError.new("Expression exceeds #{max_bytes} bytes") if input.bytesize > max_bytes
+        end
         # The validator's regexes raise ArgumentError on malformed UTF-8.
         raise ParseError.new("Expression is not valid UTF-8") unless input.valid_encoding?
         # Read incrementally so depth and operator limits also bound the
