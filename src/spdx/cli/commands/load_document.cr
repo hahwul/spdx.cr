@@ -7,7 +7,7 @@ module Spdx
       def self.load_document(file : String, *, max_bytes : Int32? = nil) : SpdxDocument
         Format.parse_file(file, max_bytes: max_bytes)
       rescue ex : IO::Error
-        raise DocumentError.new("Cannot read #{file}: #{ex.message}")
+        raise DocumentError.new("Cannot read #{file}: #{ex.message}", cause: ex)
       end
     end
   end
