@@ -180,6 +180,20 @@ describe Spdx::Format::TagValue::Generator do
     reparsed.packages.not_nil!.map(&.has_files).should eq([["SPDXRef-A", "SPDXRef-B"], nil])
   end
 
+  it "deduplicates external file references separately for each package" do
+    doc = minimal_document
+    packages = %w[SPDXRef-A SPDXRef-B].map do |id|
+      pkg = Spdx::Package.new(spdx_id: id, name: id, download_location: "NOASSERTION")
+      pkg.has_files = ["DocumentRef-x:SPDXRef-F", "DocumentRef-x:SPDXRef-F"]
+      pkg
+    end
+    doc.packages = packages
+    output = Spdx::Format::TagValue::Generator.generate(doc)
+    packages.each do |pkg|
+      output.scan("Relationship: #{pkg.spdx_id} CONTAINS DocumentRef-x:SPDXRef-F").size.should eq(1)
+    end
+  end
+
   it "omits absent licenseConcluded, licenseDeclared and copyrightText" do
     doc = minimal_document
     doc.packages = [Spdx::Package.new(spdx_id: "SPDXRef-Package", name: "p", download_location: "NOASSERTION")]

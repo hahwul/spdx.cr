@@ -26,8 +26,13 @@ module Spdx
           defined = Set(String).new
           files.each { |file| defined << file.spdx_id }
           @doc.packages.try &.each_with_index do |pkg, i|
-            pkg.has_files.try &.uniq.each do |id|
-              @implied_contains << {pkg.spdx_id, RelationshipType::CONTAINS, id} unless defined.includes?(id) && owner[id] == i
+            # Only references that need an explicit relationship can repeat
+            # in the output. Files placed under this package need no set.
+            emitted = nil
+            pkg.has_files.try &.each do |id|
+              next if defined.includes?(id) && owner[id] == i
+              next unless (emitted ||= Set(String).new).add?(id)
+              @implied_contains << {pkg.spdx_id, RelationshipType::CONTAINS, id}
             end
           end
         end
@@ -330,13 +335,17 @@ module Spdx
           if value.includes?("\n")
             raise FormatError.new("#{name} is a single-line tag-value field but its value contains a line break")
           end
-          tag_multiline(name, value)
+          write_tag(name, value, multiline: false)
         end
 
         # A bare value containing `<text>` would open a text block on read
         # (tools-java looks for it anywhere on the line), so it is wrapped too.
         private def tag_multiline(name : String, value : String)
-          if value.includes?("\n") || value.includes?("<text>")
+          write_tag(name, value, multiline: value.includes?('\n'))
+        end
+
+        private def write_tag(name : String, value : String, *, multiline : Bool)
+          if multiline || value.includes?("<text>")
             guard_text(name, value)
             @output << name << ": <text>" << value << "</text>\n"
           else
