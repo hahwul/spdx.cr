@@ -1,4 +1,4 @@
-require "option_parser"
+require "./document_options"
 
 module Spdx
   module CLI
@@ -104,61 +104,23 @@ module Spdx
         end
       end
 
-      # Extract the shared file limit before handling command-specific flags.
-      private def document_limit(args : Array(String)) : Int32?
-        limit = nil
-        args.reject! do |arg|
-          next false unless arg.starts_with?("--max-bytes=") || arg == "--max-bytes"
-          value = arg.lchop("--max-bytes=").to_i32?
-          unless value && value >= 0 && limit.nil?
-            STDERR.puts "Error: supply --max-bytes=N once with a non-negative 32-bit integer"
-            exit 1
-          end
-          limit = value
-          true
-        end
-        limit
-      end
-
       private def handle_validate(args : Array(String))
-        max_bytes = document_limit(args)
-        if args.empty?
-          STDERR.puts "Usage: spdx validate <file> [--max-bytes=N]"
-          exit 1
-        end
-        Commands::Validate.run(args[0], max_bytes: max_bytes)
+        options = document_options(args, convert: false)
+        Commands::Validate.run(options.file, max_bytes: options.max_bytes)
       end
 
       private def handle_convert(args : Array(String))
-        max_bytes = document_limit(args)
-        file = ""
-        format = ""
+        options = document_options(args, convert: true)
+        Commands::Convert.run(options.file, options.format.not_nil!, max_bytes: options.max_bytes)
+      end
 
-        i = 0
-        while i < args.size
-          case args[i]
-          when "--format", "-f"
-            i += 1
-            format = args[i]? || ""
-          when .starts_with?("--format=")
-            format = args[i].lchop("--format=")
-          else
-            file = args[i] if file.empty?
-          end
-          i += 1
-        end
-
-        if file.empty?
-          STDERR.puts "Usage: spdx convert <file> --format json|tv [--max-bytes=N]"
-          exit 1
-        end
-
-        if format.empty?
-          STDERR.puts "Error: --format is required (json or tv)"
-          exit 1
-        end
-
-        Commands::Convert.run(file, format, max_bytes: max_bytes)
+      private def document_options(args : Array(String), *, convert : Bool) : DocumentOptions
+        DocumentOptions.parse(args, convert: convert)
+      rescue ex : ArgumentError
+        STDERR.puts "Error: #{ex.message}"
+        command = convert ? "convert --format json|tv" : "validate"
+        STDERR.puts "Usage: spdx #{command} [--max-bytes=N] [--] <file>"
+        exit 1
       end
 
       private def print_help

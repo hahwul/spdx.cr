@@ -4,9 +4,10 @@ require "../../../src/spdx/cli/commands/license"
 
 describe Spdx::CLI::Commands do
   it "raises DocumentError for a path it cannot read, not IO::Error" do
-    expect_raises(Spdx::DocumentError, /Cannot read/) do
+    error = expect_raises(Spdx::DocumentError, /Cannot read/) do
       Spdx::CLI::Commands.load_document(Dir.tempdir)
     end
+    error.cause.should be_a(IO::Error)
   end
 
   it "detects JSON that begins with white space" do
