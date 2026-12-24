@@ -4,13 +4,13 @@ module Spdx
       module Validate
         extend self
 
-        def run(file : String)
+        def run(file : String, *, max_bytes : Int32? = nil)
           unless ::File.exists?(file)
             STDERR.puts "Error: File not found: #{file}"
             exit 1
           end
 
-          doc = Commands.load_document(file)
+          doc = Commands.load_document(file, max_bytes: max_bytes)
           errors = doc.validate
 
           if errors.empty?

@@ -50,3 +50,21 @@ describe "SPDX library input with a UTF-8 BOM" do
     reparsed.spdx_version.should eq(document.spdx_version)
   end
 end
+
+describe "Automatic SPDX format detection" do
+  it "counts the BOM before detection and supports exact byte limits" do
+    raw = "\uFEFF" + File.read("spec/fixtures/example.spdx.json")
+    file = File.tempfile("spdx") { |io| io << raw }
+    begin
+      doc = Spdx::Format.parse_file(file.path, max_bytes: raw.bytesize)
+      doc.name.should eq(Spdx::CLI::Commands.load_document(file.path).name)
+      expect_raises(Spdx::FormatError, /exceeds/) do
+        Spdx::CLI::Commands.load_document(file.path, max_bytes: raw.bytesize - 1)
+      end
+      File.write(file.path, Spdx::Format::TagValue::Generator.generate(doc))
+      Spdx::Format.parse_file(file.path, max_bytes: File.size(file.path).to_i).name.should eq(doc.name)
+    ensure
+      file.delete
+    end
+  end
+end
