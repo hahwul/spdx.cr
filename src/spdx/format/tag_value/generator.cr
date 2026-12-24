@@ -26,8 +26,13 @@ module Spdx
           defined = Set(String).new
           files.each { |file| defined << file.spdx_id }
           @doc.packages.try &.each_with_index do |pkg, i|
-            pkg.has_files.try &.uniq.each do |id|
-              @implied_contains << {pkg.spdx_id, RelationshipType::CONTAINS, id} unless defined.includes?(id) && owner[id] == i
+            # Only references that need an explicit relationship can repeat
+            # in the output. Files placed under this package need no set.
+            emitted = nil
+            pkg.has_files.try &.each do |id|
+              next if defined.includes?(id) && owner[id] == i
+              next unless (emitted ||= Set(String).new).add?(id)
+              @implied_contains << {pkg.spdx_id, RelationshipType::CONTAINS, id}
             end
           end
         end
