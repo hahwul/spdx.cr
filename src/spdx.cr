@@ -14,19 +14,22 @@ require "./spdx/format/json/*"
 require "./spdx/format/json_alias"
 
 module Spdx
-  def self.parse(expression : String) : Expression::Node
-    Expression::Parser.parse(expression)
+  # Pass max_bytes to limit the original expression before tokenization.
+  def self.parse(expression : String, *, max_bytes : Int32? = nil) : Expression::Node
+    Expression::Parser.parse(expression, max_bytes: max_bytes)
   end
 
-  def self.valid_expression?(expression : String) : Bool
-    Expression::Parser.parse(expression)
+  # Pass max_bytes to limit the original expression before tokenization.
+  def self.valid_expression?(expression : String, *, max_bytes : Int32? = nil) : Bool
+    Expression::Parser.parse(expression, max_bytes: max_bytes)
     true
   rescue ParseError
     false
   end
 
-  def self.validate_expression(expression : String) : Expression::ValidationResult
-    ast = Expression::Parser.parse(expression)
+  # Pass max_bytes to limit the original expression before tokenization.
+  def self.validate_expression(expression : String, *, max_bytes : Int32? = nil) : Expression::ValidationResult
+    ast = Expression::Parser.parse(expression, max_bytes: max_bytes)
     Expression::Validator.validate(ast)
   end
 
