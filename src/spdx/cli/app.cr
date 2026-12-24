@@ -104,15 +104,33 @@ module Spdx
         end
       end
 
+      # Extract the shared file limit before handling command-specific flags.
+      private def document_limit(args : Array(String)) : Int32?
+        limit = nil
+        args.reject! do |arg|
+          next false unless arg.starts_with?("--max-bytes=") || arg == "--max-bytes"
+          value = arg.lchop("--max-bytes=").to_i32?
+          unless value && value >= 0 && limit.nil?
+            STDERR.puts "Error: supply --max-bytes=N once with a non-negative 32-bit integer"
+            exit 1
+          end
+          limit = value
+          true
+        end
+        limit
+      end
+
       private def handle_validate(args : Array(String))
+        max_bytes = document_limit(args)
         if args.empty?
-          STDERR.puts "Usage: spdx validate <file>"
+          STDERR.puts "Usage: spdx validate <file> [--max-bytes=N]"
           exit 1
         end
-        Commands::Validate.run(args[0])
+        Commands::Validate.run(args[0], max_bytes: max_bytes)
       end
 
       private def handle_convert(args : Array(String))
+        max_bytes = document_limit(args)
         file = ""
         format = ""
 
@@ -131,7 +149,7 @@ module Spdx
         end
 
         if file.empty?
-          STDERR.puts "Usage: spdx convert <file> --format json|tv"
+          STDERR.puts "Usage: spdx convert <file> --format json|tv [--max-bytes=N]"
           exit 1
         end
 
@@ -140,7 +158,7 @@ module Spdx
           exit 1
         end
 
-        Commands::Convert.run(file, format)
+        Commands::Convert.run(file, format, max_bytes: max_bytes)
       end
 
       private def print_help
@@ -156,6 +174,7 @@ module Spdx
         puts "  version       Show version"
         puts "  help          Show this help"
         puts ""
+        puts "Use --max-bytes=N with validate or convert to limit input size."
         puts "Run 'spdx <command>' for more information on a command."
       end
 
