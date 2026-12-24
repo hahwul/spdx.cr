@@ -1,5 +1,16 @@
 module Spdx
   module Format
+    # Read a JSON or tag-value document using its extension and first
+    # non-whitespace character. The optional byte limit includes the BOM.
+    def self.parse_file(path : String, *, max_bytes : Int32? = nil) : SpdxDocument
+      content = Input.read(path, max_bytes).lchop("\uFEFF")
+      if path.ends_with?(".json") || content.each_char.find { |c| !c.ascii_whitespace? } == '{'
+        Json::Parser.parse(content)
+      else
+        TagValue::Parser.parse(content)
+      end
+    end
+
     # Shared input budget for the JSON and tag-value readers.
     private module Input
       def self.check!(input : String, max_bytes : Int32?) : Nil
