@@ -1,5 +1,5 @@
 name: spdx
-version: 0.1.0
+version: 0.2.0
 description: |
   Crystal library and CLI for SPDX (Software Package Data Exchange).
   Parses and serializes SPDX documents in tag-value and JSON formats.
