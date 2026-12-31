@@ -96,19 +96,34 @@ module Spdx
         true
       end
 
+      private def delimiter?(c : Char) : Bool
+        c.ascii_whitespace? || c == '(' || c == ')' || c == '+' || c == ':'
+      end
+
       private def read_word : Token
         start = @pos
         byte_start = @reader.pos
+        # SPDX identifiers are ASCII. Advance over the common prefix in
+        # bytes, then resume character decoding for Unicode and diagnostics.
+        input = @reader.string.to_slice
+        offset = byte_start
+        while offset < input.size
+          byte = input[offset]
+          break if byte >= 0x80 || delimiter?(byte.chr)
+          offset += 1
+        end
+        @reader.pos = offset
+        @pos += offset - byte_start
+
         invalid = false
         while @reader.has_next?
           invalid = true if @reader.error
-          c = @reader.current_char
-          break if c.ascii_whitespace? || c == '(' || c == ')' || c == '+' || c == ':'
+          break if delimiter?(@reader.current_char)
           advance
         end
 
         # Match ASCII operators directly in the input before slicing identifiers.
-        bytes = @reader.string.to_slice[byte_start, @reader.pos - byte_start]
+        bytes = input[byte_start, @reader.pos - byte_start]
         keyword = bytes
         if invalid || bytes.size != @pos - start
           # Preserve Unicode casing and replacement of malformed input for
