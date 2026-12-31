@@ -25,3 +25,5 @@ Search cases use the embedded license and exception lists. Scale counts queries.
 Use `--fixed` to run exactly 100 operations per case in a single batch.
 This mode reports the mean per operation and is intended for whole-process measurements.
 Without that flag the runner uses warmed batches as described above.
+
+Single-expression cases measure parsing, formatting and validation over batches of identifiers. Results include node classes, validity, formatted text or full diagnostic lists.
