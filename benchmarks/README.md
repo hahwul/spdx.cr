@@ -19,3 +19,9 @@ and dependencies, run on an idle machine and repeat noisy cases. Checksums flag
 changes in the measured result and supplement the full spec suite.
 
 Scale counts operands joined with AND. Results cover token counts, root node classes, normalized expressions, validation warnings and validity flags.
+
+Search cases use the embedded license and exception lists. Scale counts queries. Checksums cover ordered IDs for each search or the total match counts for combined searches.
+
+Use `--fixed` to run exactly 100 operations per case in a single batch.
+This mode reports the mean per operation and is intended for whole-process measurements.
+Without that flag the runner uses warmed batches as described above.

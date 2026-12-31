@@ -69,17 +69,41 @@ module Spdx
       !find_exception?(id).nil?
     end
 
+    # The query is already lowercased. Scan short ASCII patterns in
+    # place, keeping Unicode folding and long substring searches in String.
+    private def includes_folded?(text : String, query : String) : Bool
+      return true if query.empty?
+      unless query.bytesize <= 32 && text.ascii_only?
+        return text.downcase.includes?(query)
+      end
+
+      first = query.byte_at(0)
+      limit = text.bytesize - query.bytesize
+      start = 0
+      while start <= limit
+        if text.byte_at(start).chr.downcase(:ascii).ord == first
+          offset = 1
+          while offset < query.bytesize && text.byte_at(start + offset).chr.downcase(:ascii).ord == query.byte_at(offset)
+            offset += 1
+          end
+          return true if offset == query.bytesize
+        end
+        start += 1
+      end
+      false
+    end
+
     def search(query : String) : Array(License)
       q = query.downcase
       licenses.select do |lic|
-        lic.id.downcase.includes?(q) || lic.name.downcase.includes?(q)
+        includes_folded?(lic.id, q) || includes_folded?(lic.name, q)
       end
     end
 
     def search_exceptions(query : String) : Array(LicenseException)
       q = query.downcase
       exceptions.select do |exc|
-        exc.id.downcase.includes?(q) || exc.name.downcase.includes?(q)
+        includes_folded?(exc.id, q) || includes_folded?(exc.name, q)
       end
     end
 
