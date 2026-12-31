@@ -20,7 +20,34 @@ module Spdx
       @last_primary_parenthesised : Bool = false
 
       def self.parse(input : String, *, max_bytes : Int32? = nil) : Node
+        if !max_bytes || input.bytesize <= max_bytes
+          if node = standalone(input)
+            return node
+          end
+        end
         new(input, max_bytes: max_bytes).parse
+      end
+
+      # A common SBOM field consists of a single ASCII identifier. Leave
+      # operators, references and diagnostics to the full grammar.
+      private def self.standalone(input : String) : Node?
+        return if input.empty? || input.starts_with?("LicenseRef-") || input.starts_with?("DocumentRef-")
+        plus = input.ends_with?('+')
+        length = input.bytesize - (plus ? 1 : 0)
+        return if length.zero?
+        input.to_slice[0, length].each do |byte|
+          return unless byte.chr.ascii_alphanumeric? || byte == '-'.ord || byte == '.'.ord
+        end
+        id = plus ? input.byte_slice(0, length) : input
+        if id == ReservedNode::NONE || id == ReservedNode::NOASSERTION
+          return plus ? nil : ReservedNode.new(id)
+        end
+        if length <= 4
+          {"OR", "AND", "WITH"}.each do |op|
+            return if length == op.bytesize && id.compare(op, case_insensitive: true).zero?
+          end
+        end
+        LicenseNode.new(id, or_later: plus)
       end
 
       def initialize(input : String, *, max_bytes : Int32? = nil)
