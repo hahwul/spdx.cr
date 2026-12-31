@@ -3,6 +3,17 @@ require "digest/crc32"
 
 # Measure the operation only. Keep the result live and verify it outside the loop.
 private def measure(&)
+  # A fixed amount of work lets external tools compare CPU time and peak RSS.
+  if ARGV.includes?("--fixed")
+    before = GC.stats.total_bytes
+    start = Time.instant
+    value = yield
+    99.times { value = yield }
+    elapsed = (Time.instant - start).total_nanoseconds
+    allocated = GC.stats.total_bytes - before
+    return {Digest::CRC32.checksum(value.to_s), elapsed / 100, allocated / 100}
+  end
+
   value = yield
   count = 1
   loop do
@@ -25,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"licenses", "exceptions", "current", "approved", "combined"})
+    return run_extended_case(op, fixture, size)
+  end
+
   atom = case fixture
          when "simple"    then "MIT"
          when "compound"  then "(Apache-2.0 OR BSD-3-Clause)"
@@ -41,6 +56,27 @@ private def run_case(op, fixture, size)
   when "validate"  then measure { Spdx.validate_expression(expr).warnings }
   when "valid"     then measure { Spdx.valid_expression?(expr) }
   else                  raise "Unknown operation"
+  end
+end
+
+private def run_extended_case(op, fixture, size)
+  terms = case fixture
+          when "acronyms"    then %w[GPL MIT bsd apache]
+          when "full"        then ["Public License", "Lesser General", "Font License", "Apache License"]
+          when "punctuation" then %w[-2.0 -only 1.1 +]
+          when "broad"       then %w[e a i o]
+          when "none"        then %w[Missing999 Unknown000 NotThere NoSuchEntry]
+          else                    raise "Unknown query"
+          end
+  queries = Array.new(size) { |i| terms[i % terms.size] }
+  list = Spdx::LicenseList
+  case op
+  when "licenses"   then measure { queries.map { |q| list.search(q).map(&.id) } }
+  when "exceptions" then measure { queries.map { |q| list.search_exceptions(q).map(&.id) } }
+  when "current"    then measure { queries.map { |q| list.search(q).reject(&.deprecated?).map(&.id) } }
+  when "approved"   then measure { queries.map { |q| list.search(q).select(&.osi_approved?).map(&.id) } }
+  when "combined"   then measure { queries.map { |q| list.search(q).size + list.search_exceptions(q).size } }
+  else                   raise "Unknown operation"
   end
 end
 
