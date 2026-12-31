@@ -36,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"classification", "syntax", "bounded", "render-id", "diagnostics"})
+    return run_batch_case(op, fixture, size)
+  end
+
   if op.in?({"licenses", "exceptions", "current", "approved", "combined"})
     return run_extended_case(op, fixture, size)
   end
@@ -77,6 +81,26 @@ private def run_extended_case(op, fixture, size)
   when "approved"   then measure { queries.map { |q| list.search(q).select(&.osi_approved?).map(&.id) } }
   when "combined"   then measure { queries.map { |q| list.search(q).size + list.search_exceptions(q).size } }
   else                   raise "Unknown operation"
+  end
+end
+
+private def run_batch_case(op, fixture, size)
+  pool = case fixture
+         when "short-ids" then %w[MIT ISC Zlib]
+         when "versioned" then %w[Apache-2.0 GPL-2.0-only BSD-3-Clause MPL-2.0]
+         when "later"     then %w[GPL-2.0+ LGPL-2.1+ GPL-3.0+]
+         when "reserved"  then %w[NONE NOASSERTION]
+         when "local-id"  then %w[Internal-A Example.1 Unlisted-2.0]
+         else                  raise "Unknown example"
+         end
+  values = Array.new(size) { |i| pool[i % pool.size] }
+  case op
+  when "classification" then measure { values.map { |s| Spdx.parse(s).class.name } }
+  when "syntax"         then measure { values.map { |s| Spdx.valid_expression?(s) } }
+  when "bounded"        then measure { values.map { |s| Spdx.parse(s, max_bytes: 64).to_s } }
+  when "render-id"      then measure { values.map { |s| Spdx::Expression::Formatter.normalize(s) } }
+  when "diagnostics"    then measure { values.map { |s| result = Spdx.validate_expression(s); {result.errors, result.warnings} } }
+  else                       raise "Unknown operation"
   end
 end
 
